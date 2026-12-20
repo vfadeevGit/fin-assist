@@ -53,6 +53,7 @@
                     <entityPicker id="contractField" property="project.contract" label="msg://ru.stnovator.finassist.view.paymentschedulecorrection/PaymentScheduleCorrectionDetailView.contract" readOnly="true" required="false" classNames="detail-context-field" />
                     <entityPicker id="customerField" property="project.contract.customer" label="msg://ru.stnovator.finassist.view.paymentschedulecorrection/PaymentScheduleCorrectionDetailView.customer" readOnly="true" required="false" classNames="detail-context-field" />
                 </formLayout>
+                <span id="noProjectsHint" visible="false" text="msg://ru.stnovator.finassist.view.addendum/noEligibleProject" />
                 <details id="recordMetadata" summaryText="msg://ru.stnovator.finassist.view.detail/recordMetadata" width="100%" classNames="detail-metadata">
                     <vbox padding="false" spacing="false" width="100%">
                         <textField id="createdDateField" dataContainer="paymentScheduleCorrectionDc" property="createdDate" readOnly="true" required="false" width="100%" classNames="detail-metadata-field" label="msg://ru.stnovator.finassist.view.detail/createdDate" />

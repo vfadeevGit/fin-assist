@@ -123,6 +123,18 @@ public class AddendumDetailView extends StandardDetailView<Addendum> {
     private UUID parentContractId;
     private String returnTo;
     private boolean contractContextApplied;
+    @ViewComponent private Span shipmentSlotsHint;
+    @ViewComponent private Span paymentSlotsHint;
+    private Set<UUID> contractProjects = Set.of();
+    @Autowired private ru.stnovator.finassist.service.CorrectionEligibilityService eligibility;
+
+    public void openCorrectionTab(int tab) {
+        correctionsTabs.setSelectedIndex(tab);
+    }
+
+    public void lockContract() {
+        contractField.setReadOnly(true);
+    }
 
     @Subscribe
     public void onInit(final InitEvent event) {
@@ -153,8 +165,10 @@ public class AddendumDetailView extends StandardDetailView<Addendum> {
             if (correctionsTabs.getSelectedIndex() == 2) detailViewPresentation.refreshGrid(paymentScheduleCorrectionsDataGrid);
             resizeComparisons();
         });
-        shipmentScheduleCorrectionsDc.addCollectionChangeListener(e -> { updateTabCaptions(); queueComparisonRefresh(); });
-        paymentScheduleCorrectionsDc.addCollectionChangeListener(e -> { updateTabCaptions(); queueComparisonRefresh(); });
+        configureSlots(shipmentScheduleCorrectionsDataGrid, shipmentSlotsHint);
+        configureSlots(paymentScheduleCorrectionsDataGrid, paymentSlotsHint);
+        shipmentScheduleCorrectionsDc.addCollectionChangeListener(e -> correctionRowsChanged());
+        paymentScheduleCorrectionsDc.addCollectionChangeListener(e -> correctionRowsChanged());
     }
 
     @Subscribe
@@ -175,12 +189,49 @@ public class AddendumDetailView extends StandardDetailView<Addendum> {
     @Subscribe
     public void onReady(final ReadyEvent event) {
         applyContractContextIfNeeded();
+        loadProjectIds();
         if (!entityStates.isNew(getEditedEntity())) contractField.setReadOnly(true);
         updateTabCaptions();
         updateIdentity();
         refreshTerms();
         comparisonReady = true;
         refreshComparisons();
+    }
+
+    private void configureSlots(DataGrid<?> grid, Span hint) {
+        ((io.jmix.flowui.action.SecuredBaseAction<?>) grid.getAction("create"))
+                .addEnabledRule(() -> !hint.isVisible());
+    }
+
+    private void loadProjectIds() {
+        var contract = getEditedEntity().getContract();
+        contractProjects = contract == null ? Set.of() : dataManager.load(ru.stnovator.finassist.entity.Project.class)
+                .query("e.contract = :contract").parameter("contract", contract).list().stream()
+                .map(ru.stnovator.finassist.entity.Project::getId).collect(java.util.stream.Collectors.toSet());
+        refreshSlots();
+    }
+
+    private void correctionRowsChanged() {
+        updateTabCaptions();
+        if (comparisonReady) refreshSlots();
+        queueComparisonRefresh();
+    }
+
+    private void refreshSlots() {
+        var changes = CorrectionDraftChanges.from(dataContext);
+        var shipments = contractProjects.isEmpty() ? Set.<UUID>of() : eligibility.occupiedShipments(
+                getEditedEntity(), null, changes.modified(), changes.removed());
+        var payments = contractProjects.isEmpty() ? Set.<UUID>of() : eligibility.occupiedPayments(
+                getEditedEntity(), null, changes.modified(), changes.removed());
+        updateSlots(shipmentScheduleCorrectionsDataGrid, shipmentSlotsHint, shipments);
+        updateSlots(paymentScheduleCorrectionsDataGrid, paymentSlotsHint, payments);
+    }
+
+    private void updateSlots(DataGrid<?> grid, Span hint, Set<UUID> used) {
+        var unused = new java.util.HashSet<>(contractProjects);
+        unused.removeAll(used);
+        hint.setVisible(unused.isEmpty());
+        grid.getAction("create").refreshState();
     }
 
     private void queueComparisonRefresh() {
@@ -207,6 +258,7 @@ public class AddendumDetailView extends StandardDetailView<Addendum> {
     @Subscribe(id = "addendumDc", target = Target.DATA_CONTAINER)
     public void onAddendumPropertyChange(InstanceContainer.ItemPropertyChangeEvent<Addendum> event) {
         updateIdentity();
+        if (comparisonReady && "contract".equals(event.getProperty())) loadProjectIds();
         if (Set.of("contract", "effectiveDate", "amountAdjustment", "newEndDate").contains(event.getProperty())) {
             refreshTerms();
         }

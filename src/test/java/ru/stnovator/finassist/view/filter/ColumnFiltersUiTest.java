@@ -80,6 +80,11 @@ class ColumnFiltersUiTest {
     void nestedCustomerFilterSearchesFullDatasetAndResetsPage() {
         try (var fixtures = new RelatedFixtures(data, auth);
              var other = new RelatedFixtures(data, auth)) {
+            // The register groups by contract before ordering documents by date.
+            fixtures.contract.setInternalID("Z-" + fixtures.contract.getInternalID());
+            fixtures.contract = data.save(fixtures.contract);
+            other.contract.setInternalID("A-" + other.contract.getInternalID());
+            other.contract = data.save(other.contract);
             Addendum target = data.create(Addendum.class);
             target.setContract(fixtures.contract); target.setNumber("target");
             target.setEffectiveDate(LocalDate.of(2020, 1, 1)); target = fixtures.save(target);

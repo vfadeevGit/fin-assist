@@ -49,6 +49,7 @@
                                 <button id="createProjectBtn" action="projectsDataGrid.create" />
                                 <button id="editProjectBtn" action="projectsDataGrid.edit" />
                                 <button id="removeProjectBtn" action="projectsDataGrid.remove" />
+                                <button id="shipmentPlanBtn" text="msg://createShipmentPlan" enabled="false" />
                             </hbox>
                             <dataGrid id="projectsDataGrid" dataContainer="projectsDc" width="100%" classNames="detail-grid" emptyStateText="msg://ru.stnovator.finassist.view.detail/emptyItems">
                                 <actions>
@@ -76,12 +77,19 @@
                     <tab id="addendaTab" label="msg://contractDetailView.addendaTab">
                         <vbox id="addendaTabBox" width="100%" padding="false" spacing="false" classNames="detail-collection">
                             <hbox id="addendaButtonsPanel" classNames="detail-toolbar" width="100%">
-                                <button id="createAddendumBtn" text="msg:///actions.Create" />
-                                <button id="editAddendumBtn" text="msg:///actions.Edit" />
+                                <button id="createAddendumBtn" action="addendaDataGrid.create" />
+                                <button id="editAddendumBtn" action="addendaDataGrid.edit" />
                                 <button id="removeAddendumBtn" action="addendaDataGrid.remove" />
+                                <span id="saveContractHint" visible="false" text="msg://saveContractFirst"/>
                             </hbox>
                             <dataGrid id="addendaDataGrid" dataContainer="addendaDc" width="100%" classNames="detail-grid" emptyStateText="msg://ru.stnovator.finassist.view.detail/emptyItems">
                                 <actions>
+                                    <action id="create" type="list_create">
+                                        <properties><property name="openMode" value="DIALOG" /></properties>
+                                    </action>
+                                    <action id="edit" type="list_edit">
+                                        <properties><property name="openMode" value="DIALOG" /></properties>
+                                    </action>
                                     <action id="remove" type="list_remove" />
                                 </actions>
                                 <columns>
