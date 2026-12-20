@@ -147,9 +147,12 @@ public class CashflowCalendar {
 
     private final DataManager dataManager;
     private final Messages messages;
+    private final ru.stnovator.finassist.service.OperationCurrencyService currency;
     private final EffectiveScheduleService effectiveScheduleService;
 
-    public CashflowCalendar(DataManager dataManager, Messages messages, EffectiveScheduleService effectiveScheduleService) {
+    public CashflowCalendar(DataManager dataManager, Messages messages, EffectiveScheduleService effectiveScheduleService,
+                            ru.stnovator.finassist.service.OperationCurrencyService currency) {
+        this.currency = currency;
         this.dataManager = dataManager;
         this.messages = messages;
         this.effectiveScheduleService = effectiveScheduleService;
@@ -161,7 +164,8 @@ public class CashflowCalendar {
             LocalDate reportDate = getRequiredReportDate(params);
 
             Map<String, Object> row = new HashMap<>();
-            row.put("title", messages.getMessage("ru.stnovator.finassist.report.cashflowCalendar/title"));
+            row.put("title", messages.getMessage("ru.stnovator.finassist.report.cashflowCalendar/title")
+                    + ", " + currency.currentCode());
             row.put("reportDateLabel", messages.getMessage("ru.stnovator.finassist.report.cashflowCalendar/reportDate"));
             row.put("reportDate", reportDate);
             row.put("reportYear", reportDate.getYear());

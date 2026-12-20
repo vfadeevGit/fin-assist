@@ -41,7 +41,8 @@ final class ScheduleAttachmentCard extends Div {
     }
 
     static ScheduleAttachmentCard submitted(Messages messages, ScheduleAttachmentService attachments,
-                                             ScheduleImportStore store, UUID conversationId, SubmittedAttachment file, boolean showSubmittedAt) {
+                                             ScheduleImportStore store, ru.stnovator.finassist.service.OperationCurrencyService currency,
+                                             UUID conversationId, SubmittedAttachment file, boolean showSubmittedAt) {
         var card = new ScheduleAttachmentCard(messages, file.fileName(), file.sizeBytes());
         card.addClassName("schedule-sent-attachment");
         if (file.sourceMessageId() != null) {
@@ -55,7 +56,7 @@ final class ScheduleAttachmentCard extends Div {
         if (file.sourceMessageId() == null) {
             card.add(new Span(messages.getMessage(GROUP, "scheduleImport.attachmentSent")));
         } else {
-            card.addProcessing(messages, store.attachmentProcessing(conversationId, file.id(), file.sourceMessageId()));
+            card.addProcessing(messages, store.attachmentProcessing(conversationId, file.id(), file.sourceMessageId()), currency);
         }
         if (file.available() && file.sourceMessageId() != null) {
             DownloadHandler handler = event -> download(event, attachments, conversationId, file);
@@ -90,7 +91,8 @@ final class ScheduleAttachmentCard extends Div {
         }
     }
 
-    private void addProcessing(Messages messages, AttachmentProcessing processing) {
+    private void addProcessing(Messages messages, AttachmentProcessing processing,
+                               ru.stnovator.finassist.service.OperationCurrencyService currency) {
         var locale = UI.getCurrent().getLocale();
         var status = switch (processing.stage()) {
             case ATTACHED -> messages.getMessage(GROUP, "scheduleImport.attachmentSent");
@@ -101,7 +103,7 @@ final class ScheduleAttachmentCard extends Div {
                 number.setMinimumFractionDigits(2);
                 number.setMaximumFractionDigits(2);
                 yield messages.formatMessage(GROUP, "scheduleImport.attachmentParsed",
-                        processing.rowCount(), number.format(processing.total()));
+                         processing.rowCount(), number.format(processing.total()) + " " + currency.currentCode());
             }
             case ERROR -> messages.formatMessage(GROUP, "scheduleImport.attachmentError",
                     messages.getMessage(GROUP, errorKey(processing.issueCode())));

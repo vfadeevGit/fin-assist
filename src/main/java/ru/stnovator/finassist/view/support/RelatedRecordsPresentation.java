@@ -28,6 +28,7 @@ public class RelatedRecordsPresentation {
     private final ProjectScheduleService schedules;
     private final RelatedDataAccess access;
     private final BackgroundWorker worker;
+    private final ru.stnovator.finassist.service.OperationCurrencyService currency;
     private final Messages messages;
     private final DatatypeFormatter formatter;
     private final MetadataTools metadataTools;
@@ -37,7 +38,9 @@ public class RelatedRecordsPresentation {
 
     public RelatedRecordsPresentation(RelatedRecordsService records, ProjectScheduleService schedules, RelatedDataAccess access,
                                       BackgroundWorker worker, Messages messages, DatatypeFormatter formatter,
-                                      MetadataTools metadataTools, AccessManager accessManager, ViewNavigators navigators, io.jmix.flowui.Notifications notifications) {
+                                      MetadataTools metadataTools, AccessManager accessManager, ViewNavigators navigators,
+                                      io.jmix.flowui.Notifications notifications, ru.stnovator.finassist.service.OperationCurrencyService currency) {
+        this.currency = currency;
         this.records=records; this.schedules=schedules; this.access=access; this.worker=worker;
         this.messages=messages; this.formatter=formatter; this.metadataTools=metadataTools;
         this.accessManager=accessManager; this.navigators=navigators; this.notifications=notifications;
@@ -89,11 +92,12 @@ public class RelatedRecordsPresentation {
     }
     private RelatedPagePanel<ProjectScheduleService.Row> schedule(View<?> view,UUID parent,int page,Consumer<Integer> changed,java.util.Map<Integer,java.time.LocalDate> anchors) {
         Grid<ProjectScheduleService.Row> grid=grid();
+        String code = currency.currentCode();
         var date=grid.addColumn(row -> formatter.formatLocalDate(row.date())).setHeader(message("date")).setKey("date");
         var shipments=grid.addColumn(row -> row.shipments()==null?message("absent"):formatter.formatBigDecimal(row.shipments()))
-                .setHeader(message("shipments")).setKey("shipments");
+                .setHeader(message("shipments") + ", " + code).setKey("shipments");
         var payments=grid.addColumn(row -> row.payments()==null?message("absent"):formatter.formatBigDecimal(row.payments()))
-                .setHeader(message("payments")).setKey("payments");
+                .setHeader(message("payments") + ", " + code).setKey("payments");
         return new RelatedPagePanel<>(view,panelId(parent),title(Kind.SCHEDULE),grid,page,worker,p -> {
             var result=schedules.schedule(parent,anchors.get(p));
             return new RelatedPagePanel.Result<>(result.rows(),result.hasNext(),() -> {
@@ -113,7 +117,11 @@ public class RelatedRecordsPresentation {
         grid.setSelectionMode(Grid.SelectionMode.NONE); return grid;
     }
     private <T> void column(Grid<T> grid,Class<T> type,String property,Function<T,String> text) {
-        if(access.canRead(type,property)) grid.addColumn(text::apply).setHeader(messages.getMessage(type,type.getSimpleName()+"."+property)).setKey(property);
+        if(access.canRead(type,property)) {
+            String header = messages.getMessage(type,type.getSimpleName()+"."+property);
+            if ("totalAmount".equals(property)) header += ", " + currency.currentCode();
+            grid.addColumn(text::apply).setHeader(header).setKey(property);
+        }
     }
     private <T> void link(Grid<T> grid,Class<T> type,String property,Function<T,String> text,View<?> owner,String viewId,
                           Consumer<UUID> beforeNavigate,UUID focus,Function<T,T> reload) {

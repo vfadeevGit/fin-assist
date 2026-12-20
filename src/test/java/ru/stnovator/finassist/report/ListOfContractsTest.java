@@ -102,6 +102,9 @@ class ListOfContractsTest {
 
     @Test
     void generatedXlsxContainsAdjustedAmountAndTermIncludingZero() throws Exception {
+        var currency = dataManager.create(ru.stnovator.finassist.entity.OperationCurrencySettings.class);
+        currency.setCurrencyCode("EUR");
+        cleanupEntities.add(dataManager.save(currency));
         ContractFixture f = createFixture("xlsx-terms");
         f.contract.setTotalAmount(new BigDecimal("1000000")); dataManager.save(f.contract);
         var a = createAddendum(f.contract, "xlsx-1", LocalDate.of(2026, 2, 5));
@@ -116,6 +119,7 @@ class ListOfContractsTest {
             try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
                     new java.io.ByteArrayInputStream(document.getContent()))) {
                 var sheet = workbook.getSheetAt(0);
+                assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).endsWith(", EUR");
                 org.apache.poi.ss.usermodel.Cell amountCell = null;
                 org.apache.poi.ss.usermodel.Cell dateCell = null;
                 String sourceCaption = null;
@@ -130,7 +134,7 @@ class ListOfContractsTest {
                             // Locate the columns by the existing template headers, not fixed row offsets.
                             for (var headerRow : sheet) for (var header : headerRow) {
                                 if (header.getCellType() != org.apache.poi.ss.usermodel.CellType.STRING) continue;
-                                if (header.getStringCellValue().equals("Сумма контракта")) amountCell = row.getCell(header.getColumnIndex());
+                                if (header.getStringCellValue().equals("Сумма контракта, EUR")) amountCell = row.getCell(header.getColumnIndex());
                                 if (header.getStringCellValue().equals("Срок окончания")) dateCell = row.getCell(header.getColumnIndex());
                             }
                         }

@@ -59,6 +59,8 @@ class ScheduleConversationUiTest {
     @Autowired
     Messages messages;
     @Autowired
+    ScheduleProposalText presentation;
+    @Autowired
     AiConversationService conversations;
     @Autowired
     AiChatMessageService chatMessages;
@@ -344,10 +346,10 @@ class ScheduleConversationUiTest {
                 fragment.setConversation(chat);
                 var overview = conversationFileOverview(fragment);
                 overview.setOpened(true);
-                assertThat(overview.getElement().getTextRecursively()).contains("График распознан", "120", "График оплат");
+                assertThat(overview.getElement().getTextRecursively()).contains("График распознан", "120", "RUB", "График оплат");
                 var processed = fragments.create(fragment, io.jmix.aitoolsflowui.view.chat.renderer.TimelineItemRenderer.class);
                 processed.setItem(timelineFactory.createUserItem(actual));
-                assertThat(processed.getContent().getElement().getTextRecursively()).contains("График распознан", "120");
+                assertThat(processed.getContent().getElement().getTextRecursively()).contains("График распознан", "120", "RUB");
                 when(store.attachmentProcessing(chat.getId(), pending.id(), actual.getId()))
                         .thenReturn(new AttachmentProcessing(AttachmentStage.ERROR, operation, actual.getId(), requestAt,
                                 Kind.PAYMENT, 0, null, "INVALID_AMOUNT"));
@@ -523,7 +525,6 @@ class ScheduleConversationUiTest {
         auth.runWithUser("admin", () -> {
             var chat = conversations.create();
             try {
-                var presentation = new ScheduleProposalText(messages);
                 var proposal = chatMessages.createMessage(chat, AiChatMessageType.ASSISTANT,
                         presentation.afterHistoryChange(presentation.render(preview, "Январь <img src=x onerror=alert(1)>.xls")));
                 for (int visit = 0; visit < 2; visit++) {
@@ -544,10 +545,10 @@ class ScheduleConversationUiTest {
                                 .map(com.vaadin.flow.component.markdown.Markdown.class::cast).findFirst().orElseThrow();
                         var content = markdown.getContent();
                         assertThat(content).startsWith("После предпросмотра данные изменились.")
-                                .contains("Contract", "Only project", "Январь &#60;img src&#61;x", "1851.00")
+                                .contains("Contract", "Only project", "Январь &#60;img src&#61;x", "1851.00 RUB")
                                 .doesNotContain("<img", "onerror=")
                                 .contains("class=\"schedule-proposal-table\" role=\"region\" tabindex=\"0\" aria-label=\"Полный график\"",
-                                        "class=\"schedule-proposal-table\" role=\"region\" tabindex=\"0\" aria-label=\"Изменения\"")
+                                        "class=\"schedule-proposal-table\" role=\"region\" tabindex=\"0\" aria-label=\"Изменения, RUB\"")
                                 .endsWith("</div>\n\nПрименить эти изменения?");
                         var scheduleRows = content.lines().filter(line -> line.endsWith("| 12.34 |")
                                 && line.split("\\|").length == 3).toList();
