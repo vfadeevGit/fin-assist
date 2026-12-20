@@ -24,6 +24,8 @@ public class ScheduleTimelineItemRenderer extends TimelineItemRenderer {
     @Autowired
     private ScheduleImportStore store;
     @Autowired
+    private ru.stnovator.finassist.service.OperationCurrencyService currency;
+    @Autowired
     private EntityLinksTool links;
     private final List<Component> decorations = new ArrayList<>();
 
@@ -48,7 +50,7 @@ public class ScheduleTimelineItemRenderer extends TimelineItemRenderer {
         }
         if (item.getType() != TimelineItemType.USER) return;
         for (var attachment : attachments.forMessage(message.getConversation().getId(), message.getId())) {
-            var card = ScheduleAttachmentCard.submitted(messages, attachments, store,
+            var card = ScheduleAttachmentCard.submitted(messages, attachments, store, currency,
                     message.getConversation().getId(), attachment, false);
             decorations.add(card);
             getContent().add(card);

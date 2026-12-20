@@ -30,6 +30,8 @@ public class ScheduleAiChatFragment extends AiChatFragment {
     @Autowired
     private ScheduleImportStore store;
     @Autowired
+    private ru.stnovator.finassist.service.OperationCurrencyService currency;
+    @Autowired
     private ScheduleConversationConfirmationService confirmations;
     @Autowired
     private Messages messages;
@@ -131,7 +133,7 @@ public class ScheduleAiChatFragment extends AiChatFragment {
         }
         conversationFiles.setSummaryText(messages.formatMessage(group, "scheduleImport.conversationFiles", page.totalCount()));
         page.files().forEach(file -> conversationFileList.add(
-                ScheduleAttachmentCard.submitted(messages, attachments, store, conversationId, file, true)));
+                ScheduleAttachmentCard.submitted(messages, attachments, store, currency, conversationId, file, true)));
         if (page.totalCount() == 0) {
             conversationFileList.add(new Span(messages.getMessage(group, "scheduleImport.noConversationFiles")));
         }

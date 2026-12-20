@@ -7,15 +7,18 @@ import ru.stnovator.finassist.ai.schedule.ScheduleImportTypes;
 import java.math.BigDecimal;
 import java.util.Objects;
 import io.jmix.core.Messages;
+import ru.stnovator.finassist.service.OperationCurrencyService;
 import org.springframework.stereotype.Component;
 
 /** Authoritative native assistant content, including every normalized row and date-bucket difference. */
 @Component
 public class ScheduleProposalText {
     private final Messages messages;
+    private final OperationCurrencyService currency;
 
-    ScheduleProposalText(Messages messages) {
+    ScheduleProposalText(Messages messages, OperationCurrencyService currency) {
         this.messages = messages;
+        this.currency = currency;
     }
 
     String label(String key) {
@@ -33,7 +36,7 @@ public class ScheduleProposalText {
     public String receipt(ScheduleImportTypes.Mode mode, int rowCount, BigDecimal total) {
         return label("saved") + ". " + action(mode) + ". "
                 + label("rowCount") + ": " + rowCount + ". "
-                + label("total") + ": " + total.toPlainString() + ".";
+                + label("total") + ": " + total.toPlainString() + " " + currency.currentCode() + ".";
     }
 
     public String receipt(ScheduleImportStore.DraftContent content) {
@@ -52,7 +55,7 @@ public class ScheduleProposalText {
         if (existingId == null) return receipt(mode, count, total);
         return label("saved") + ". " + label("correction" + kind) + ". " + label("addendum") + ": №"
                 + literal(number) + " · " + date + ". " + label("rowCount") + ": " + count + ". "
-                + label("total") + ": " + total.toPlainString() + ".";
+                + label("total") + ": " + total.toPlainString() + " " + currency.currentCode() + ".";
     }
 
     String render(ScheduleImportPreview preview, String source) {
@@ -67,13 +70,14 @@ public class ScheduleProposalText {
         if (preview.number() != null)
             field(text, "addendum", literal(preview.number()) + " · " + preview.effectiveDate());
         field(text, "rowCount", String.valueOf(preview.rows().size()));
-        field(text, "total", preview.total().toPlainString());
+        String code = currency.currentCode();
+        field(text, "total", preview.total().toPlainString() + " " + code);
         beginTable(text, "previewSchedule");
-        text.append("| ").append(label("date")).append(" | ").append(label("amount")).append(" |\n| --- | ---: |\n");
+        text.append("| ").append(label("date")).append(" | ").append(label("amount")).append(", ").append(code).append(" |\n| --- | ---: |\n");
         for (var row : preview.rows())
             text.append("| ").append(row.date()).append(" | ").append(row.amount().toPlainString()).append(" |\n");
         text.append("\n</div>");
-        beginTable(text, "changes");
+        beginTable(text, "changes", code);
         text.append("| ").append(label("date")).append(" | ").append(label("before")).append(" | ")
                 .append(label("after")).append(" | ").append(label("difference")).append(" |\n| --- | ---: | ---: | ---: |\n");
         for (var row : preview.comparison().rows())
@@ -83,7 +87,11 @@ public class ScheduleProposalText {
     }
 
     private void beginTable(StringBuilder text, String key) {
-        String title = literal(label(key));
+        beginTable(text, key, null);
+    }
+
+    private void beginTable(StringBuilder text, String key, String code) {
+        String title = literal(label(key)) + (code == null ? "" : ", " + code);
         text.append("\n\n### ").append(title)
                 .append("\n\n<div class=\"schedule-proposal-table\" role=\"region\" tabindex=\"0\" aria-label=\"")
                 .append(title).append("\">\n\n");

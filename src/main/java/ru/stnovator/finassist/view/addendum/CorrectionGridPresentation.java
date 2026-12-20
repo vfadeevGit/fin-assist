@@ -36,6 +36,7 @@ final class CorrectionGridPresentation<T> {
     private final CorrectionComparisonService.Kind kind;
     private final RelatedDataAccess access;
     private final MessageBundle messages;
+    private final String currencyCode;
     private final Map<Object, ScheduleComparison> comparisons = new HashMap<>();
     private final Map<Object, Boolean> showAll = new HashMap<>();
     private final Grid.Column<T> amountColumn;
@@ -49,7 +50,8 @@ final class CorrectionGridPresentation<T> {
 
     CorrectionGridPresentation(DataGrid<T> grid, CollectionContainer<T> container, Supplier<Addendum> draft,
                                CorrectionComparisonService service, CorrectionComparisonService.Kind kind,
-                               RelatedDataAccess access, MessageBundle messages) {
+                               RelatedDataAccess access, MessageBundle messages, String currencyCode) {
+        this.currencyCode = currencyCode;
         this.grid = grid; this.container = container; this.draft = draft; this.service = service;
         this.kind = kind; this.access = access; this.messages = messages;
         money.setMinimumFractionDigits(2); money.setMaximumFractionDigits(2);
@@ -60,13 +62,17 @@ final class CorrectionGridPresentation<T> {
         var project = grid.getColumnByKey("project");
         project.setWidth("15rem").setFlexGrow(1);
         amountColumn = grid.addColumn(c -> amountSummary(comparison(c))).setKey("comparisonAmount")
-                .setHeader(msg("comparisonAmount")).setWidth("19rem").setFlexGrow(0);
+                .setHeader(monetaryHeading("comparisonAmount")).setWidth("19rem").setFlexGrow(0);
         deltaColumn = grid.addColumn(c -> signed(comparison(c).delta())).setKey("comparisonDelta")
-                .setHeader(msg("comparisonDelta")).setWidth("13rem").setFlexGrow(0);
+                .setHeader(monetaryHeading("comparisonDelta")).setWidth("13rem").setFlexGrow(0);
         var end = grid.addColumn(c -> endSummary(comparison(c))).setKey("comparisonEnd")
                 .setHeader(msg("comparisonEnd")).setWidth("19rem").setFlexGrow(0);
         grid.setColumnOrder(expand, project, amountColumn, deltaColumn, end);
         grid.setItemDetailsRenderer(new ComponentRenderer<>(this::details));
+    }
+
+    private String monetaryHeading(String key) {
+        return msg(key) + ", " + currencyCode;
     }
 
     void refresh() {
@@ -137,9 +143,9 @@ final class CorrectionGridPresentation<T> {
             all.setValue(showAll.getOrDefault(EntityValues.getId(correction), false));
             Grid<ScheduleComparison.Row> rows = new Grid<>();
             rows.addColumn(r -> date(r.date())).setHeader(msg("comparisonDate")).setWidth("9rem").setFlexGrow(0);
-            rows.addColumn(r -> amount(r.before())).setHeader(msg("comparisonBefore")).setWidth("12rem");
-            rows.addColumn(r -> amount(r.after())).setHeader(msg("comparisonAfter")).setWidth("12rem");
-            rows.addColumn(r -> signed(r.delta())).setHeader(msg("comparisonDifference")).setWidth("12rem");
+            rows.addColumn(r -> amount(r.before())).setHeader(monetaryHeading("comparisonBefore")).setWidth("12rem");
+            rows.addColumn(r -> amount(r.after())).setHeader(monetaryHeading("comparisonAfter")).setWidth("12rem");
+            rows.addColumn(r -> signed(r.delta())).setHeader(monetaryHeading("comparisonDifference")).setWidth("12rem");
             rows.setSelectionMode(Grid.SelectionMode.NONE); rows.setWidthFull(); rows.setHeight("15rem");
             rows.getElement().setAttribute("aria-label", msg("comparisonDateDetails"));
             Span unchanged = new Span(msg("comparisonUnchanged"));

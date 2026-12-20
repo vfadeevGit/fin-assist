@@ -62,6 +62,8 @@ import ru.stnovator.finassist.view.main.MainView;
 @EditedEntityContainer("addendumDc")
 public class AddendumDetailView extends StandardDetailView<Addendum> {
     @Autowired
+    private ru.stnovator.finassist.service.OperationCurrencyService currency;
+    @Autowired
     private DetailViewPresentation detailViewPresentation;
 
     @Subscribe
@@ -138,12 +140,13 @@ public class AddendumDetailView extends StandardDetailView<Addendum> {
         newEndDateField.setErrorMessage(messageBundle.getMessage("invalidEndDate"));
         newEndDateField.addBlurListener(e -> refreshTerms());
         newEndDateField.addInvalidChangeListener(e -> refreshTerms());
+        String code = currency.currentCode();
         shipmentPresentation = new CorrectionGridPresentation<>(shipmentScheduleCorrectionsDataGrid,
                 shipmentScheduleCorrectionsDc, this::getEditedEntity, comparisonService,
-                ru.stnovator.finassist.service.CorrectionComparisonService.Kind.SHIPMENT, relatedDataAccess, messageBundle);
+                ru.stnovator.finassist.service.CorrectionComparisonService.Kind.SHIPMENT, relatedDataAccess, messageBundle, code);
         paymentPresentation = new CorrectionGridPresentation<>(paymentScheduleCorrectionsDataGrid,
                 paymentScheduleCorrectionsDc, this::getEditedEntity, comparisonService,
-                ru.stnovator.finassist.service.CorrectionComparisonService.Kind.PAYMENT, relatedDataAccess, messageBundle);
+                ru.stnovator.finassist.service.CorrectionComparisonService.Kind.PAYMENT, relatedDataAccess, messageBundle, code);
         dataContext.addChangeListener(e -> queueComparisonRefresh());
         correctionsTabs.addSelectedChangeListener(e -> {
             if (correctionsTabs.getSelectedIndex() == 1) detailViewPresentation.refreshGrid(shipmentScheduleCorrectionsDataGrid);
