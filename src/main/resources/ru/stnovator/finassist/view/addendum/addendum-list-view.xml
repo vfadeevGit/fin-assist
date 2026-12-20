@@ -13,7 +13,7 @@
             <loader id="addendaDl" readOnly="true">
                 <query>
                     <![CDATA[select e from Addendum e
-                    order by e.effectiveDate desc]]>
+                    order by e.contract.internalID, e.contract.id, e.effectiveDate desc, e.id]]>
                 </query>
             </loader>
         </collection>
@@ -54,14 +54,18 @@
                   minHeight="20em"
                   dataContainer="addendaDc">
             <actions>
-                <action id="create" type="list_create"/>
-                <action id="edit" type="list_edit"/>
+                <action id="create" type="list_create">
+                    <properties><property name="openMode" value="DIALOG"/></properties>
+                </action>
+                <action id="edit" type="list_edit">
+                    <properties><property name="openMode" value="DIALOG"/></properties>
+                </action>
                 <action id="remove" type="list_remove"/>
             </actions>
             <columns resizable="true">
+                <column property="contract" filterable="true"/>
                 <column property="number" filterable="true"/>
                 <column property="effectiveDate" filterable="true"/>
-                <column property="contract" filterable="true"/>
                 <column property="contract.customer" filterable="true"/>
             </columns>
         </dataGrid>

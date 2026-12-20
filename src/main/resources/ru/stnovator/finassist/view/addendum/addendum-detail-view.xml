@@ -84,6 +84,7 @@
                         <button id="createShipmentCorrectionBtn" action="shipmentScheduleCorrectionsDataGrid.create" />
                         <button id="editShipmentCorrectionBtn" action="shipmentScheduleCorrectionsDataGrid.edit" />
                         <button id="removeShipmentCorrectionBtn" action="shipmentScheduleCorrectionsDataGrid.remove" />
+                        <span id="shipmentSlotsHint" visible="false" text="msg://noAvailableSlots"/>
                     </hbox>
                     <dataGrid id="shipmentScheduleCorrectionsDataGrid" dataContainer="shipmentScheduleCorrectionsDc" width="100%" classNames="detail-grid" emptyStateText="msg://ru.stnovator.finassist.view.detail/emptyItems">
                         <actions>
@@ -113,6 +114,7 @@
                         <button id="createPaymentCorrectionBtn" action="paymentScheduleCorrectionsDataGrid.create" />
                         <button id="editPaymentCorrectionBtn" action="paymentScheduleCorrectionsDataGrid.edit" />
                         <button id="removePaymentCorrectionBtn" action="paymentScheduleCorrectionsDataGrid.remove" />
+                        <span id="paymentSlotsHint" visible="false" text="msg://noAvailableSlots"/>
                     </hbox>
                     <dataGrid id="paymentScheduleCorrectionsDataGrid" dataContainer="paymentScheduleCorrectionsDc" width="100%" classNames="detail-grid" emptyStateText="msg://ru.stnovator.finassist.view.detail/emptyItems">
                         <actions>

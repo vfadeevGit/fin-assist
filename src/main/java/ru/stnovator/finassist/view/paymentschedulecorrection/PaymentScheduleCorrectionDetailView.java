@@ -7,6 +7,9 @@ import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H4;
+import com.vaadin.flow.component.html.Span;
+import ru.stnovator.finassist.service.CorrectionEligibilityService;
+import ru.stnovator.finassist.view.addendum.CorrectionDraftChanges;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.DataManager;
 import io.jmix.core.Sort;
@@ -61,6 +64,8 @@ public class PaymentScheduleCorrectionDetailView extends StandardDetailView<Paym
     private CollectionContainer<PaymentScheduleCorrectionItem> paymentScheduleCorrectionItemsDc;
     @ViewComponent
     private CollectionLoader<Project> projectsDl;
+    @Autowired private CorrectionEligibilityService eligibility;
+    @ViewComponent private Span noProjectsHint;
     @ViewComponent
     private H4 itemsTitle;
     @ViewComponent
@@ -188,6 +193,7 @@ public class PaymentScheduleCorrectionDetailView extends StandardDetailView<Paym
     private void refreshAvailableProjects() {
         Contract contract = extractSelectedContract();
         if (contract == null) {
+            noProjectsHint.setVisible(false);
             projectsDl.getContainer().setItems(java.util.Collections.emptyList());
             getEditedEntity().setProject(null);
             return;
@@ -195,9 +201,15 @@ public class PaymentScheduleCorrectionDetailView extends StandardDetailView<Paym
 
         projectsDl.setParameter("contract", contract);
         projectsDl.load();
+        var changes = CorrectionDraftChanges.from(dataContext.getParent());
+        var occupied = eligibility.occupied(getEditedEntity(), changes.modified(), changes.removed());
+        var available = projectsDl.getContainer().getItems().stream()
+                .filter(p -> !occupied.contains(p.getId())).toList();
+        projectsDl.getContainer().setItems(available);
+        noProjectsHint.setVisible(available.isEmpty());
 
         Project selectedProject = getEditedEntity().getProject();
-        if (selectedProject != null && !contract.equals(selectedProject.getContract())) {
+        if (selectedProject != null && !available.contains(selectedProject)) {
             getEditedEntity().setProject(null);
         }
     }
