@@ -1,5 +1,7 @@
 package ru.stnovator.finassist.report;
 
+import io.jmix.reports.yarg.structure.BandData;
+
 import io.jmix.core.DataManager;
 import io.jmix.core.Messages;
 import io.jmix.core.MetadataTools;
@@ -138,7 +140,8 @@ import java.util.stream.Collectors;
 )
 @BandDef(
         name = "ProjectCashflowHeader",
-        parent = "Project"
+        parent = "Project",
+        dataSets = @DataSetDef(name = "cashflowHeadings", type = DataSetType.DELEGATE)
 )
 @BandDef(
         name = "ProjectCashflowRecord",
@@ -176,10 +179,13 @@ public class ListOfContracts {
     private final MetadataTools metadataTools;
     private final Messages messages;
     private final ContractTermsService contractTermsService;
+    private final ru.stnovator.finassist.service.OperationCurrencyService currency;
     private final EffectiveScheduleService effectiveScheduleService;
 
     public ListOfContracts(DataManager dataManager, MetadataTools metadataTools, Messages messages,
-                           ContractTermsService contractTermsService, EffectiveScheduleService effectiveScheduleService) {
+                           ContractTermsService contractTermsService, EffectiveScheduleService effectiveScheduleService,
+                           ru.stnovator.finassist.service.OperationCurrencyService currency) {
+        this.currency = currency;
         this.dataManager = dataManager;
         this.metadataTools = metadataTools;
         this.messages = messages;
@@ -189,7 +195,21 @@ public class ListOfContracts {
 
     @DataSetDelegate(name = "header")
     public ReportDataLoader headerDataLoader() {
-        return (reportQuery, parentBand, params) -> List.of(Map.of("reportDate", params.get("reportDate")));
+        return (reportQuery, parentBand, params) -> {
+            String code = currency.currentCode();
+            return List.of(Map.of("reportDate", params.get("reportDate"), "currencyCode", code,
+                    "title", messages.getMessage("ru.stnovator.finassist.report.listOfContracts/title") + ", " + code));
+        };
+    }
+
+    @DataSetDelegate(name = "cashflowHeadings")
+    public ReportDataLoader cashflowHeadings() {
+        return (reportQuery, parentBand, params) -> {
+            String suffix = ", " + reportCurrency(parentBand);
+            return List.of(Map.of(
+                    "shipmentHeading", messages.getMessage(ShipmentScheduleItem.class, "ShipmentScheduleItem.amount") + suffix,
+                    "paymentHeading", messages.getMessage(PaymentScheduleItem.class, "PaymentScheduleItem.amount") + suffix));
+        };
     }
 
     @DataSetDelegate(name = "customers")
@@ -243,7 +263,7 @@ public class ListOfContracts {
                 if (project == null || !project.getContract().getCustomer().getId().equals(customerId)) {
                     return List.of();
                 }
-                return createContractRows(List.of(project.getContract()), params);
+                return createContractRows(List.of(project.getContract()), params, reportCurrency(parentBand));
             }
 
             if (selectedContract != null) {
@@ -251,7 +271,7 @@ public class ListOfContracts {
                 if (contract == null || !contract.getCustomer().getId().equals(customerId)) {
                     return List.of();
                 }
-                return createContractRows(List.of(contract), params);
+                return createContractRows(List.of(contract), params, reportCurrency(parentBand));
             }
 
             List<Contract> contracts = dataManager.load(Contract.class)
@@ -263,7 +283,7 @@ public class ListOfContracts {
                     .parameter("customerId", customerId)
                     .list();
 
-            return createContractRows(contracts, params);
+            return createContractRows(contracts, params, reportCurrency(parentBand));
         };
     }
 
@@ -295,6 +315,13 @@ public class ListOfContracts {
 
             return createProjectRows(projects, selectedAddendumId, mode, params);
         };
+    }
+
+    private String reportCurrency(BandData parent) {
+        for (BandData band = parent; band != null; band = band.getParentBand()) {
+            if (band.getData().get("currencyCode") instanceof String code) return code;
+        }
+        return currency.currentCode();
     }
 
     @DataSetDelegate(name = "projectCashflowRecords")
@@ -381,20 +408,22 @@ public class ListOfContracts {
         return map;
     }
 
-    private List<Map<String, Object>> createContractRows(List<Contract> contracts, Map<String, Object> params) {
+    private List<Map<String, Object>> createContractRows(List<Contract> contracts, Map<String, Object> params, String code) {
         Map<UUID, ContractTerms> terms = getRequiredContractListMode(params) == ContractListMode.ACTUAL_WITH_ADDENDUMS
                 ? contractTermsService.calculateAll(contracts.stream().map(Contract::getId).toList(), getReportDate(params))
                 : Map.of();
-        return contracts.stream().map(contract -> createContractRow(contract, params,
+        return contracts.stream().map(contract -> createContractRow(contract, params, code,
                 terms.getOrDefault(contract.getId(), new ContractTerms(contract.getTotalAmount(), contract.getEndDate()))))
                 .toList();
     }
 
-    private Map<String, Object> createContractRow(Contract contract, Map<String, Object> params, ContractTerms terms) {
+    private Map<String, Object> createContractRow(Contract contract, Map<String, Object> params, String code, ContractTerms terms) {
         Addendum selectedAddendum = resolveSelectedAddendum(contract, params);
 
         Map<String, Object> map = new HashMap<>();
         map.put("contractId", contract.getId());
+        map.put("currencyCode", code);
+        map.put("contractHeading", messages.getMessage(Contract.class, "Contract.totalAmount") + ", " + code);
         map.put("contractInternalID", contract.getInternalID());
         map.put("contractStartDate", contract.getStartDate());
         map.put("contractEndDate", terms.endDate());

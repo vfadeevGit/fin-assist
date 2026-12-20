@@ -45,6 +45,32 @@ class CashflowCalendarTest {
     @Autowired
     CashflowCalendar cashflowCalendar;
 
+    @Autowired
+    io.jmix.reports.runner.ReportRunner reportRunner;
+
+    @Test
+    void workbookTitleIdentifiesTheConfiguredCurrency() throws Exception {
+        var currency = dataManager.create(ru.stnovator.finassist.entity.OperationCurrencySettings.class);
+        currency.setCurrencyCode("EUR");
+        cleanupEntities.add(dataManager.save(currency));
+        var fixture = createFixture("currency", LocalDate.of(2026, 1, 1), 85000);
+        createPaymentItem(fixture.paymentSchedule(), LocalDate.of(2026, 3, 10), 12345);
+        var document = reportRunner.byReportCode("cashflow-calendar").withParams(Map.of(
+                "contract", fixture.contract(), "reportDate", LocalDate.of(2026, 12, 20),
+                "calendarMode", CashflowCalendarMode.BASE)).run();
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new java.io.ByteArrayInputStream(document.getContent()))) {
+            assertThat(workbook.getSheetAt(0).getRow(0).getCell(0).getStringCellValue()).endsWith(", EUR");
+            boolean numericPayment = false;
+            for (var row : workbook.getSheetAt(0)) {
+                var march = row.getCell(12);
+                if (march != null && march.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
+                        && march.getNumericCellValue() == 12345d) numericPayment = true;
+            }
+            assertThat(numericPayment).as("March payment remains numeric").isTrue();
+        }
+    }
+
     private final List<Object> cleanupEntities = new ArrayList<>();
 
     @AfterEach
