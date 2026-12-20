@@ -28,6 +28,8 @@ repositories {
 }
 
 dependencies {
+    implementation 'io.jmix.appsettings:jmix-appsettings-starter'
+    implementation 'io.jmix.appsettings:jmix-appsettings-flowui-starter'
     // Direct parser dependencies; POI matches the Jmix 3.1 BOM.
     implementation 'org.apache.poi:poi:5.4.1'
     implementation 'org.apache.poi:poi-ooxml:5.4.1'

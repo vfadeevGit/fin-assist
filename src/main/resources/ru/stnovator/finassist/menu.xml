@@ -23,6 +23,7 @@
         <item view="LineOfBusiness.list" title="msg://ru.stnovator.finassist.view.lineofbusiness/lineOfBusinessListView.title"/>
     </menu>
     <menu opened="true" id="administration" title="msg://ru.stnovator.finassist/menu.administration">
+        <item view="appSettings.view" title="msg://ru.stnovator.finassist/menu.applicationSettings"/>
         <item view="User.list" title="msg://ru.stnovator.finassist.view.user/UserListView.title"/>
         <!-- Preserve existing add-on tools and their item IDs/permissions. -->
         <menu id="report-settings" title="msg://ru.stnovator.finassist/menu.reportSettings">
