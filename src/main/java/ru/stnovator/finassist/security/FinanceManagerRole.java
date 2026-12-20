@@ -21,6 +21,10 @@ public interface FinanceManagerRole extends AiScheduleImportRole, ReportsRunRole
     @ViewPolicy(viewIds = {"Contract.detail", "Project.detail", "Addendum.detail", "PaymentSchedule.detail", "ShipmentSchedule.detail"})
     void relatedRecordDetails();
 
+    @ViewPolicy(viewIds = {"PaymentScheduleCorrection.detail", "PaymentScheduleCorrectionItem.detail",
+            "ShipmentScheduleCorrection.detail", "ShipmentScheduleCorrectionItem.detail", "ShipmentScheduleItem.detail"})
+    void addendumAndShipmentPlanEditors();
+
     @EntityAttributePolicy(entityClass = Addendum.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = Addendum.class, actions = EntityPolicyAction.ALL)
     void addendum();

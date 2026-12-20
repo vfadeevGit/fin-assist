@@ -33,6 +33,7 @@ class AddendumWorkflowUiTest {
     @Autowired SystemAuthenticator auth;
     @Autowired ViewNavigators navigators;
     @Autowired DialogWindows dialogs;
+    @Autowired io.jmix.core.AccessManager accessManager;
     @Autowired io.jmix.core.Messages messages;
     RelatedFixtures fixtures;
     Addendum addendum;
@@ -47,6 +48,24 @@ class AddendumWorkflowUiTest {
     }
 
     @AfterEach void cleanup() { fixtures.close(); }
+
+    @Test void financeManagerCanOpenAllCorrectionAndShipmentPlanDialogs() {
+        var context = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        var original = context.getAuthentication();
+        try {
+            User manager = data.create(User.class);
+            manager.setUsername("addendum-manager");
+            ru.stnovator.finassist.test_support.DashboardFixtures.authenticate(manager, "ROLE_finance-manager-role", "ROLE_ui-minimal");
+            for (String id : java.util.List.of("PaymentScheduleCorrection.detail", "PaymentScheduleCorrectionItem.detail",
+                    "ShipmentScheduleCorrection.detail", "ShipmentScheduleCorrectionItem.detail", "ShipmentScheduleItem.detail")) {
+                var view = new io.jmix.flowui.accesscontext.UiShowViewContext(id);
+                accessManager.applyRegisteredConstraints(view);
+                assertThat(view.isPermitted()).as(id).isTrue();
+            }
+        } finally {
+            context.setAuthentication(original);
+        }
+    }
 
     @Test void newPaymentCorrectionExcludesOccupiedProject() {
         var existing = data.create(PaymentScheduleCorrection.class);
