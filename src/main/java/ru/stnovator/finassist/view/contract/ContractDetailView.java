@@ -7,6 +7,8 @@ import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import io.jmix.core.AccessManager;
 import io.jmix.core.DataManager;
@@ -46,6 +48,9 @@ import ru.stnovator.finassist.view.main.MainView;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.Comparator;
 import java.util.UUID;
 
 @DialogMode(width = "64rem", height = "min(52rem, calc(100dvh - 6rem))", maxWidth = "calc(100vw - 2rem)", keepInViewport = true, resizable = true)
@@ -76,6 +81,14 @@ public class ContractDetailView extends StandardDetailView<Contract> {
                 () -> getEditedEntityOrNull() != null && !states.isNew(getEditedEntity()));
         addCorrectionColumn(1, "shipmentCorrections", ShipmentScheduleCorrection.class);
         addCorrectionColumn(2, "paymentCorrections", PaymentScheduleCorrection.class);
+        showShipmentProjects = access.canRead(Project.class, "name")
+                && access.canRead(ShipmentScheduleCorrection.class, "addendum", "project");
+        showPaymentProjects = access.canRead(Project.class, "name")
+                && access.canRead(PaymentScheduleCorrection.class, "addendum", "project");
+        if (showShipmentProjects || showPaymentProjects) {
+            addendaDataGrid.addColumn(new ComponentRenderer<>(this::renderAffectedProjects))
+                    .setKey("affectedProjects").setHeader(messageBundle.getMessage("affectedProjects")).setFlexGrow(2);
+        }
         projectsDataGrid.addSelectionListener(e -> refreshPlanAction());
         paymentDaysField.addValidator(value -> {
             if (value != null && value.stripTrailingZeros().scale() > 0) {
@@ -101,6 +114,10 @@ public class ContractDetailView extends StandardDetailView<Contract> {
     @Autowired private UnconstrainedDataManager unconstrained;
     private final Map<UUID, Integer> shipments = new HashMap<>();
     private final Map<UUID, Integer> payments = new HashMap<>();
+    private final Map<UUID, Set<UUID>> projectIds = new HashMap<>();
+    private final Map<UUID, Project> visibleProjects = new HashMap<>();
+    private boolean showShipmentProjects;
+    private boolean showPaymentProjects;
     private int requestedTab;
     private Addendum priorSelection;
     private boolean shortcutOpen;
@@ -161,28 +178,103 @@ public class ContractDetailView extends StandardDetailView<Contract> {
     private void afterCreate(Addendum row) { reflectDraft(row); }
 
     private void reflectDraft(Addendum row) {
-        if (access.canRead(ShipmentScheduleCorrection.class, "addendum") && row.getShipmentScheduleCorrections() != null)
-            shipments.put(row.getId(), row.getShipmentScheduleCorrections().size());
-        if (access.canRead(PaymentScheduleCorrection.class, "addendum") && row.getPaymentScheduleCorrections() != null)
-            payments.put(row.getId(), row.getPaymentScheduleCorrections().size());
+        var ids = new HashSet<UUID>();
+        boolean visible = states.isNew(row) || data.load(Addendum.class).id(row.getId()).optional().isPresent();
+        if (visible && access.canRead(ShipmentScheduleCorrection.class, "addendum")) {
+            var rows = readableDraftRows(ShipmentScheduleCorrection.class, row.getShipmentScheduleCorrections(),
+                    ShipmentScheduleCorrection::getId);
+            shipments.put(row.getId(), rows.size());
+            if (showShipmentProjects) rows.stream().map(ShipmentScheduleCorrection::getProject)
+                    .filter(java.util.Objects::nonNull).map(Project::getId).forEach(ids::add);
+        }
+        if (visible && access.canRead(PaymentScheduleCorrection.class, "addendum")) {
+            var rows = readableDraftRows(PaymentScheduleCorrection.class, row.getPaymentScheduleCorrections(),
+                    PaymentScheduleCorrection::getId);
+            payments.put(row.getId(), rows.size());
+            if (showPaymentProjects) rows.stream().map(PaymentScheduleCorrection::getProject)
+                    .filter(java.util.Objects::nonNull).map(Project::getId).forEach(ids::add);
+        }
+        projectIds.put(row.getId(), ids);
+        loadVisibleProjects(ids);
+        addendaDataGrid.getDataProvider().refreshItem(row);
         addendaDataGrid.select(row);
+    }
+
+    private <T> java.util.List<T> readableDraftRows(Class<T> type, java.util.List<T> rows,
+                                                    java.util.function.Function<T, UUID> id) {
+        if (rows == null || rows.isEmpty()) return java.util.List.of();
+        var persisted = rows.stream().filter(row -> !states.isNew(row)).map(id).toList();
+        var readable = new HashSet<UUID>();
+        if (!persisted.isEmpty()) data.load(type).query("e.id in :ids").parameter("ids", persisted)
+                .list().forEach(row -> readable.add(id.apply(row)));
+        var rules = new InMemoryCrudEntityContext(metadata.getClass(type), applicationContext);
+        accessManager.applyRegisteredConstraints(rules);
+        return rows.stream().filter(row -> states.isNew(row)
+                ? rules.isCreatePermitted(row) && rules.isReadPermitted(row) : readable.contains(id.apply(row))).toList();
     }
 
     private void refreshCounts() {
         shipments.clear();
         payments.clear();
+        projectIds.clear();
+        visibleProjects.clear();
         if (addendaDc.getItems().isEmpty()) return;
-        var ids = addendaDc.getItems().stream().map(Addendum::getId).toList();
+        var candidates = addendaDc.getItems().stream().map(Addendum::getId).toList();
+        var ids = data.load(Addendum.class).query("e.id in :ids").parameter("ids", candidates)
+                .list().stream().map(Addendum::getId).toList();
+        if (ids.isEmpty()) return;
         if (access.canRead(ShipmentScheduleCorrection.class, "addendum")) {
             data.load(ShipmentScheduleCorrection.class).query("e.addendum.id in :ids").parameter("ids", ids)
-                    .fetchPlan(p -> p.add("addendum")).list()
-                    .forEach(c -> shipments.merge(c.getAddendum().getId(), 1, Integer::sum));
+                    .fetchPlan(p -> { p.add("addendum"); if (showShipmentProjects) p.add("project"); }).list()
+                    .forEach(c -> {
+                        UUID id = c.getAddendum().getId();
+                        shipments.merge(id, 1, Integer::sum);
+                        if (showShipmentProjects && c.getProject() != null)
+                            projectIds.computeIfAbsent(id, k -> new HashSet<>()).add(c.getProject().getId());
+                    });
         }
         if (access.canRead(PaymentScheduleCorrection.class, "addendum")) {
             data.load(PaymentScheduleCorrection.class).query("e.addendum.id in :ids").parameter("ids", ids)
-                    .fetchPlan(p -> p.add("addendum")).list()
-                    .forEach(c -> payments.merge(c.getAddendum().getId(), 1, Integer::sum));
+                    .fetchPlan(p -> { p.add("addendum"); if (showPaymentProjects) p.add("project"); }).list()
+                    .forEach(c -> {
+                        UUID id = c.getAddendum().getId();
+                        payments.merge(id, 1, Integer::sum);
+                        if (showPaymentProjects && c.getProject() != null)
+                            projectIds.computeIfAbsent(id, k -> new HashSet<>()).add(c.getProject().getId());
+                    });
         }
+        var all = new HashSet<UUID>();
+        projectIds.values().forEach(all::addAll);
+        loadVisibleProjects(all);
+    }
+
+    private void loadVisibleProjects(Set<UUID> ids) {
+        if (ids.isEmpty()) return;
+        // Load projects as roots so project row policies also apply to names and links.
+        data.load(Project.class).query("e.id in :ids").parameter("ids", ids)
+                .fetchPlan(p -> p.add("name")).list().forEach(p -> visibleProjects.put(p.getId(), p));
+    }
+
+    private Div renderAffectedProjects(Addendum row) {
+        var cell = new Div();
+        cell.addClassName("affected-projects");
+        var view = new UiShowViewContext("Project.detail");
+        accessManager.applyRegisteredConstraints(view);
+        projectIds.getOrDefault(row.getId(), Set.of()).stream().map(visibleProjects::get)
+                .filter(java.util.Objects::nonNull).sorted(Comparator.comparing(Project::getName)
+                        .thenComparing(Project::getId)).forEach(project -> {
+                    if (view.isPermitted()) {
+                        Button link = new Button(project.getName(), click -> data.load(Project.class)
+                                .id(project.getId()).optional().ifPresent(current ->
+                                        dialogs.detail(this, Project.class).editEntity(current).open()));
+                        link.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+                        cell.add(link);
+                    } else {
+                        cell.add(new Span(project.getName()));
+                    }
+                });
+        if (cell.getComponentCount() == 0) cell.setText(messageBundle.getMessage("noAffectedProjects"));
+        return cell;
     }
 
     private ShipmentSchedule refreshPlanAction() {

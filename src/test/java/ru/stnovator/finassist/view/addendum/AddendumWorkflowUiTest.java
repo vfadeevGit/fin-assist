@@ -79,6 +79,88 @@ class AddendumWorkflowUiTest {
         assertThat(projects.getItems()).doesNotContain(fixtures.project);
     }
 
+    @Test void affectedProjectsFollowOnlyThisAddendumsCorrections() {
+        var other = data.create(Addendum.class);
+        other.setContract(fixtures.contract);
+        other.setNumber("4");
+        other.setEffectiveDate(addendum.getEffectiveDate().plusDays(1));
+        other = fixtures.save(other);
+        var otherPayment = data.create(PaymentScheduleCorrection.class);
+        otherPayment.setAddendum(other);
+        otherPayment.setProject(fixtures.project);
+        fixtures.save(otherPayment);
+        assertThat(affectedProjectsCell().getElement().getTextRecursively()).contains("Нет проектов");
+        var shipment = data.create(ShipmentScheduleCorrection.class);
+        shipment.setAddendum(addendum);
+        shipment.setProject(fixtures.project);
+        fixtures.save(shipment);
+        assertThat(affectedProjectsCell().getElement().getTextRecursively()).isEqualTo(fixtures.project.getName());
+
+        var duplicate = data.create(PaymentScheduleCorrection.class);
+        duplicate.setAddendum(addendum);
+        duplicate.setProject(fixtures.project);
+        fixtures.save(duplicate);
+        var second = data.create(Project.class);
+        second.setName("Альфа");
+        second.setLineOfBusiness(fixtures.project.getLineOfBusiness());
+        second.setContract(fixtures.contract);
+        second = fixtures.save(second);
+        var payment = data.create(PaymentScheduleCorrection.class);
+        payment.setAddendum(addendum);
+        payment.setProject(second);
+        fixtures.save(payment);
+        var cell = affectedProjectsCell();
+        assertThat(cell.getChildren().map(component -> component.getElement().getTextRecursively()))
+                .containsExactlyInAnyOrder(fixtures.project.getName(), second.getName());
+    }
+
+    @io.jmix.security.role.annotation.RowLevelRole(name = "Hidden shipment correction", code = "addendum-hidden-shipment")
+    public interface HiddenShipment {
+        @io.jmix.security.role.annotation.JpqlRowLevelPolicy(entityClass = ShipmentScheduleCorrection.class, where = "1 = 0")
+        void hidden();
+    }
+
+    @Test void savingOtherTermsDoesNotRevealAHiddenShipmentProject() {
+        var shipment = data.create(ShipmentScheduleCorrection.class);
+        shipment.setAddendum(addendum);
+        shipment.setProject(fixtures.project);
+        fixtures.save(shipment);
+        var context = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        var original = context.getAuthentication();
+        try {
+            User manager = data.create(User.class);
+            manager.setUsername("restricted-manager");
+            ru.stnovator.finassist.test_support.DashboardFixtures.authenticate(manager, "ROLE_finance-manager-role",
+                    "ROLE_ui-minimal", "ROW_LEVEL_ROLE_addendum-hidden-shipment");
+            assertThat(affectedProjectsCell().getElement().getTextRecursively()).contains("Нет проектов");
+            ContractDetailView contract = UiTestUtils.getCurrentView();
+            DataGrid<Addendum> grid = UiTestUtils.getComponent(contract, "addendaDataGrid");
+            grid.select(grid.getItems().getItems().iterator().next());
+            UiTestUtils.<Button>getComponent(contract, "editAddendumBtn").click();
+            AddendumDetailView editor = UiTestUtils.getLastOpenedViewDialog();
+            editor.getEditedEntity().setNumber("3-ред");
+            editor.closeWithSave();
+            assertThat(renderAffectedProjects(grid).getElement().getTextRecursively()).contains("Нет проектов");
+        } finally {
+            context.setAuthentication(original);
+        }
+    }
+
+    private com.vaadin.flow.component.Component affectedProjectsCell() {
+        navigators.detailView(UiTestUtils.getCurrentView(), Contract.class).editEntity(fixtures.contract).navigate();
+        DataGrid<Addendum> grid = UiTestUtils.getComponent(UiTestUtils.getCurrentView(), "addendaDataGrid");
+        return renderAffectedProjects(grid);
+    }
+
+    @SuppressWarnings("unchecked")
+    private com.vaadin.flow.component.Component renderAffectedProjects(DataGrid<Addendum> grid) {
+        var column = grid.getColumnByKey("affectedProjects");
+        assertThat(column).isNotNull();
+        var renderer = (com.vaadin.flow.data.renderer.ComponentRenderer<com.vaadin.flow.component.Component, Addendum>)
+                column.getRenderer();
+        return renderer.createComponent(addendum);
+    }
+
     @Test void independentlySavedPaymentCorrectionLeavesConflictingDraftOpen() {
         var editor = dialogs.detail(UiTestUtils.getCurrentView(), Addendum.class)
                 .withViewClass(AddendumDetailView.class).editEntity(addendum).open().getView();
