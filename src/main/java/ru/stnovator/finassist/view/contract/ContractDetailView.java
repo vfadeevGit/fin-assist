@@ -180,6 +180,8 @@ public class ContractDetailView extends StandardDetailView<Contract> {
     private void reflectDraft(Addendum row) {
         var ids = new HashSet<UUID>();
         boolean visible = states.isNew(row) || data.load(Addendum.class).id(row.getId()).optional().isPresent();
+        shipments.remove(row.getId());
+        payments.remove(row.getId());
         if (visible && access.canRead(ShipmentScheduleCorrection.class, "addendum")) {
             var rows = readableDraftRows(ShipmentScheduleCorrection.class, row.getShipmentScheduleCorrections(),
                     ShipmentScheduleCorrection::getId);
@@ -251,6 +253,7 @@ public class ContractDetailView extends StandardDetailView<Contract> {
     private void loadVisibleProjects(Set<UUID> ids) {
         if (ids.isEmpty()) return;
         // Load projects as roots so project row policies also apply to names and links.
+        visibleProjects.keySet().removeAll(ids);
         data.load(Project.class).query("e.id in :ids").parameter("ids", ids)
                 .fetchPlan(p -> p.add("name")).list().forEach(p -> visibleProjects.put(p.getId(), p));
     }

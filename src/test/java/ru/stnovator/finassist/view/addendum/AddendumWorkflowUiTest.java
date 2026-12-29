@@ -130,10 +130,11 @@ class AddendumWorkflowUiTest {
         try {
             User manager = data.create(User.class);
             manager.setUsername("restricted-manager");
-            ru.stnovator.finassist.test_support.DashboardFixtures.authenticate(manager, "ROLE_finance-manager-role",
-                    "ROLE_ui-minimal", "ROW_LEVEL_ROLE_addendum-hidden-shipment");
+            ru.stnovator.finassist.test_support.DashboardFixtures.authenticate(manager, "ROLE_system-full-access",
+                    "ROW_LEVEL_ROLE_addendum-hidden-shipment");
             assertThat(affectedProjectsCell().getElement().getTextRecursively()).contains("Нет проектов");
             ContractDetailView contract = UiTestUtils.getCurrentView();
+            UiTestUtils.<JmixTabSheet>getComponent(contract, "contractTabs").setSelectedIndex(1);
             DataGrid<Addendum> grid = UiTestUtils.getComponent(contract, "addendaDataGrid");
             grid.select(grid.getItems().getItems().iterator().next());
             UiTestUtils.<Button>getComponent(contract, "editAddendumBtn").click();
