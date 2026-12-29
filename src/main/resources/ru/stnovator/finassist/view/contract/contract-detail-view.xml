@@ -22,7 +22,7 @@
     </facets>
     <layout classNames="detail-editor" padding="false" spacing="false" height="100%">
         <scroller id="detailScroller" width="100%" scrollBarsDirection="VERTICAL" classNames="detail-scroller">
-            <vbox id="detailContent" width="100%" padding="false" spacing="false" classNames="detail-content">
+            <vbox id="detailContent" width="100%" minHeight="100%" padding="false" spacing="false" classNames="detail-content">
                 <formLayout id="form" dataContainer="contractDc">
                     <responsiveSteps>
                         <responsiveStep minWidth="0" columns="1" />
@@ -42,7 +42,7 @@
                     <bigDecimalField id="paymentDaysField" property="paymentDays" />
                     <textField id="totalAmountField" property="totalAmount" />
                 </formLayout>
-                <tabSheet id="contractTabs" width="100%">
+                <tabSheet id="contractTabs" width="100%" classNames="contract-tabs">
                     <tab id="projectsTab" label="msg://contractDetailView.projectsTab">
                         <vbox id="projectsTabBox" width="100%" padding="false" spacing="false" classNames="detail-collection">
                             <hbox id="projectsButtonsPanel" classNames="detail-toolbar" width="100%">
@@ -75,14 +75,14 @@
                         </vbox>
                     </tab>
                     <tab id="addendaTab" label="msg://contractDetailView.addendaTab">
-                        <vbox id="addendaTabBox" width="100%" padding="false" spacing="false" classNames="detail-collection">
+                        <vbox id="addendaTabBox" width="100%" height="100%" padding="false" spacing="false" classNames="detail-collection">
                             <hbox id="addendaButtonsPanel" classNames="detail-toolbar" width="100%">
                                 <button id="createAddendumBtn" action="addendaDataGrid.create" />
                                 <button id="editAddendumBtn" action="addendaDataGrid.edit" />
                                 <button id="removeAddendumBtn" action="addendaDataGrid.remove" />
                                 <span id="saveContractHint" visible="false" text="msg://saveContractFirst"/>
                             </hbox>
-                            <dataGrid id="addendaDataGrid" dataContainer="addendaDc" width="100%" classNames="detail-grid" emptyStateText="msg://ru.stnovator.finassist.view.detail/emptyItems">
+                            <dataGrid id="addendaDataGrid" dataContainer="addendaDc" width="100%" height="100%" classNames="detail-grid detail-grid-fill" emptyStateText="msg://ru.stnovator.finassist.view.detail/emptyItems">
                                 <actions>
                                     <action id="create" type="list_create">
                                         <properties><property name="openMode" value="DIALOG" /></properties>

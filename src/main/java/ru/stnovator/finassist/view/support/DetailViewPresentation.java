@@ -70,10 +70,11 @@ public class DetailViewPresentation {
         if (grid.getItems() == null) {
             return;
         }
-        int count = grid.getItems().getItems().size();
-        // Keep virtualization: never switch to allRowsVisible for an unbounded collection.
-        int headerAndFooter = grid.getFooterRows().isEmpty() ? 56 : 96;
-        grid.setHeight((headerAndFooter + Math.max(2, Math.min(count, 8)) * 36) + "px");
+        if (!grid.hasClassName("detail-grid-fill")) {
+            int count = grid.getItems().getItems().size();
+            int headerAndFooter = grid.getFooterRows().isEmpty() ? 56 : 96;
+            grid.setHeight((headerAndFooter + Math.max(2, Math.min(count, 8)) * 36) + "px");
+        }
         if (!grid.isEnabled()) {
             grid.setEmptyStateText(message("createScheduleFirst"));
         } else {

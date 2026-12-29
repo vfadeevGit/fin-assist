@@ -49,6 +49,27 @@ class AddendumWorkflowUiTest {
 
     @AfterEach void cleanup() { fixtures.close(); }
 
+    @Test void contractAddendaGridIsNotCappedAtEightRows() {
+        navigators.detailView(UiTestUtils.getCurrentView(), Contract.class).editEntity(fixtures.contract).navigate();
+        DataGrid<Addendum> grid = UiTestUtils.getComponent(UiTestUtils.getCurrentView(), "addendaDataGrid");
+        assertThat(grid.getHeight()).isEqualTo("100%");
+    }
+
+    @Test void contractHeaderOffersMatchesByPartialNumber() {
+        navigators.view(UiTestUtils.getCurrentView(), AddendumListView.class).navigate();
+        DataGrid<Addendum> grid = UiTestUtils.getComponent(UiTestUtils.getCurrentView(), "addendaDataGrid");
+        var header = (DataGridHeaderFilter) grid.getColumnByKey("contract").getHeaderComponent();
+        var field = header.getPropertyFilter().getValueComponent();
+        assertThat(field).isInstanceOf(com.vaadin.flow.component.combobox.ComboBox.class);
+        @SuppressWarnings("unchecked")
+        var combo = (com.vaadin.flow.component.combobox.ComboBox<Contract>) field;
+        var query = new com.vaadin.flow.data.provider.Query<Contract, String>(
+                0, 20, java.util.List.of(), null, fixtures.contract.getInternalID().substring(3));
+        @SuppressWarnings("unchecked")
+        var provider = (com.vaadin.flow.data.provider.DataProvider<Contract, String>) combo.getDataProvider();
+        assertThat(provider.fetch(query)).contains(fixtures.contract);
+    }
+
     @Test void financeManagerCanOpenAllCorrectionAndShipmentPlanDialogs() {
         var context = org.springframework.security.core.context.SecurityContextHolder.getContext();
         var original = context.getAuthentication();

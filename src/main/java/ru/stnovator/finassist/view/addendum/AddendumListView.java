@@ -1,6 +1,10 @@
 package ru.stnovator.finassist.view.addendum;
 
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.component.combobox.ComboBox;
+import io.jmix.core.DataManager;
+import io.jmix.flowui.component.grid.headerfilter.DataGridHeaderFilter;
+import io.jmix.flowui.component.propertyfilter.PropertyFilter;
 import io.jmix.flowui.view.DialogMode;
 import io.jmix.flowui.view.Subscribe;
 import io.jmix.flowui.view.ViewComponent;
@@ -36,11 +40,15 @@ public class AddendumListView extends StandardListView<Addendum> {
     @ViewComponent private Button clearColumnFiltersBtn;
     @ViewComponent private CollectionContainer<Addendum> addendaDc;
     @Autowired private RelatedDataAccess access;
+    @Autowired private DataManager dataManager;
 
     @Subscribe
     public void onInit(InitEvent event) {
         var heading = addendaDataGrid.getColumnByKey("contract");
         heading.setVisible(access.canRead(Addendum.class, "contract") && access.canRead(Contract.class, "internalID"));
+        if (heading.isVisible()) {
+            configureContractSearch((DataGridHeaderFilter) heading.getHeaderComponent());
+        }
         heading.setRenderer(new ComponentRenderer<>(row -> {
             if (!heading.isVisible() || row.getContract() == null) return new Span();
             int index = addendaDc.getItemIndex(row.getId());
@@ -59,6 +67,19 @@ public class AddendumListView extends StandardListView<Addendum> {
             addendaDl.setSort(Sort.by(orders));
             addendaDl.load();
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void configureContractSearch(DataGridHeaderFilter header) {
+        PropertyFilter<Contract> filter = (PropertyFilter<Contract>) header.getPropertyFilter();
+        ComboBox<Contract> contracts = new ComboBox<>();
+        contracts.setWidthFull();
+        contracts.setItemLabelGenerator(Contract::getInternalID);
+        contracts.setItems(query -> dataManager.load(Contract.class)
+                .query("select c from Contract c where lower(c.internalID) like lower(:number) order by c.internalID, c.id")
+                .parameter("number", "%" + query.getFilter().orElse("") + "%")
+                .firstResult(query.getOffset()).maxResults(query.getLimit()).list().stream());
+        filter.setValueComponent(contracts);
     }
 
     @Install(to = "addendaDataGrid.edit", subject = "afterSaveHandler")
