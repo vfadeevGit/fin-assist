@@ -3,6 +3,8 @@ package ru.stnovator.finassist.view.addendum;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.component.combobox.ComboBox;
 import io.jmix.core.DataManager;
+import io.jmix.core.FetchPlan;
+import io.jmix.core.metamodel.datatype.DatatypeFormatter;
 import io.jmix.flowui.component.grid.headerfilter.DataGridHeaderFilter;
 import io.jmix.flowui.component.propertyfilter.PropertyFilter;
 import io.jmix.flowui.view.DialogMode;
@@ -41,6 +43,7 @@ public class AddendumListView extends StandardListView<Addendum> {
     @ViewComponent private CollectionContainer<Addendum> addendaDc;
     @Autowired private RelatedDataAccess access;
     @Autowired private DataManager dataManager;
+    @Autowired private DatatypeFormatter formatter;
 
     @Subscribe
     public void onInit(InitEvent event) {
@@ -72,12 +75,26 @@ public class AddendumListView extends StandardListView<Addendum> {
     @SuppressWarnings("unchecked")
     private void configureContractSearch(DataGridHeaderFilter header) {
         PropertyFilter<Contract> filter = (PropertyFilter<Contract>) header.getPropertyFilter();
+        installContractCombo(filter);
+        filter.addOperationChangeListener(event -> {
+            var operation = event.getNewOperation();
+            if ((operation == PropertyFilter.Operation.EQUAL || operation == PropertyFilter.Operation.NOT_EQUAL)
+                    && !(filter.getValueComponent() instanceof ComboBox<?>)) {
+                installContractCombo(filter);
+            }
+        });
+    }
+
+    private void installContractCombo(PropertyFilter<Contract> filter) {
         ComboBox<Contract> contracts = new ComboBox<>();
         contracts.setWidthFull();
-        contracts.setItemLabelGenerator(Contract::getInternalID);
+        boolean showDate = access.canRead(Contract.class, "startDate");
+        contracts.setItemLabelGenerator(contract -> showDate && contract.getStartDate() != null
+                ? contract.getInternalID() + " · " + formatter.formatLocalDate(contract.getStartDate())
+                : contract.getInternalID());
         contracts.setItems(query -> dataManager.load(Contract.class)
-                .query("select c from Contract c where lower(c.internalID) like lower(:number) order by c.internalID, c.id")
-                .parameter("number", "%" + query.getFilter().orElse("") + "%")
+                .query("select c from Contract c where locate(lower(:number), lower(c.internalID)) > 0 order by c.internalID, c.id")
+                .parameter("number", query.getFilter().orElse("")).fetchPlan(FetchPlan.LOCAL)
                 .firstResult(query.getOffset()).maxResults(query.getLimit()).list().stream());
         filter.setValueComponent(contracts);
     }

@@ -59,6 +59,8 @@ class AddendumWorkflowUiTest {
         navigators.view(UiTestUtils.getCurrentView(), AddendumListView.class).navigate();
         DataGrid<Addendum> grid = UiTestUtils.getComponent(UiTestUtils.getCurrentView(), "addendaDataGrid");
         var header = (DataGridHeaderFilter) grid.getColumnByKey("contract").getHeaderComponent();
+        header.getPropertyFilter().setOperation(PropertyFilter.Operation.IN_LIST);
+        header.getPropertyFilter().setOperation(PropertyFilter.Operation.EQUAL);
         var field = header.getPropertyFilter().getValueComponent();
         assertThat(field).isInstanceOf(com.vaadin.flow.component.combobox.ComboBox.class);
         @SuppressWarnings("unchecked")
@@ -68,6 +70,9 @@ class AddendumWorkflowUiTest {
         @SuppressWarnings("unchecked")
         var provider = (com.vaadin.flow.data.provider.DataProvider<Contract, String>) combo.getDataProvider();
         assertThat(provider.fetch(query)).contains(fixtures.contract);
+        var literalUnderscore = new com.vaadin.flow.data.provider.Query<Contract, String>(
+                0, 20, java.util.List.of(), null, "rel_ted-");
+        assertThat(provider.fetch(literalUnderscore)).doesNotContain(fixtures.contract);
     }
 
     @Test void financeManagerCanOpenAllCorrectionAndShipmentPlanDialogs() {
