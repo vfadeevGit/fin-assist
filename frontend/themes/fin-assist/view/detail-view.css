@@ -45,6 +45,9 @@
 .contract-tabs:has(#addendaTabBox:not([hidden])) { flex-basis: 16rem; }
 .contract-tabs .detail-grid-fill { flex: 1 1 0; min-height: 8rem; max-height: none; }
 .detail-grid::part(header-cell) { white-space: normal; }
+.affected-projects { display: flex; flex-direction: column; align-items: flex-start; white-space: normal; }
+.affected-projects > * { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.affected-projects vaadin-button { height: auto; text-align: start; }
 .detail-grid vaadin-grid-sorter { white-space: normal; line-height: var(--lumo-line-height-s); }
 .detail-editor h4 { margin: var(--lumo-space-s) 0 0; }
 .detail-metadata { color: var(--lumo-secondary-text-color); font-size: var(--lumo-font-size-s); }
