@@ -41,6 +41,9 @@
 .detail-editor vaadin-tabsheet::part(content) { padding: var(--lumo-space-m) 0 0; }
 .detail-editor vaadin-tab { padding-left: var(--lumo-space-m); padding-right: var(--lumo-space-m); }
 .detail-grid { flex: none; max-height: 28rem; }
+.detail-content > .contract-tabs { flex: 1 0 auto; }
+.contract-tabs:has(#addendaTabBox:not([hidden])) { flex-basis: 16rem; }
+.contract-tabs .detail-grid-fill { flex: 1 1 0; min-height: 8rem; max-height: none; }
 .detail-grid::part(header-cell) { white-space: normal; }
 .detail-grid vaadin-grid-sorter { white-space: normal; line-height: var(--lumo-line-height-s); }
 .detail-editor h4 { margin: var(--lumo-space-s) 0 0; }
